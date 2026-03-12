@@ -1,0 +1,78 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model JobDescription {
+  id              String   @id @default(cuid())
+  title           String
+  company         String
+  description     String
+  requiredSkills  String   // JSON string array
+  experienceLevel String   // junior|mid|senior|lead
+  extractedData   String?  // GPT-extracted structured JSON
+  isActive        Boolean  @default(true)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  interviews      Interview[]
+}
+
+model Resume {
+  id            String   @id @default(cuid())
+  fileName      String
+  rawText       String
+  extractedData String?  // GPT-extracted structured JSON
+  createdAt     DateTime @default(now())
+  interviews    Interview[]
+}
+
+model Interview {
+  id               String    @id @default(cuid())
+  type             String    // "technical" | "behavioral"
+  role             String
+  level            String
+  topics           String    // JSON string array
+  status           String    @default("in_progress") // "in_progress" | "completed"
+  startedAt        DateTime  @default(now())
+  completedAt      DateTime?
+  durationSeconds  Int?
+  jobDescriptionId String?
+  resumeId         String?
+
+  messages       Message[]
+  feedback       Feedback?
+  jobDescription JobDescription? @relation(fields: [jobDescriptionId], references: [id], onDelete: SetNull)
+  resume         Resume?         @relation(fields: [resumeId], references: [id], onDelete: SetNull)
+
+  @@index([jobDescriptionId])
+  @@index([resumeId])
+}
+
+model Message {
+  id          String   @id @default(cuid())
+  interviewId String
+  role        String   // "assistant" | "user"
+  content     String
+  timestamp   DateTime @default(now())
+
+  interview Interview @relation(fields: [interviewId], references: [id], onDelete: Cascade)
+
+  @@index([interviewId])
+}
+
+model Feedback {
+  id               String @id @default(cuid())
+  interviewId      String @unique
+  overallScore     Int
+  summary          String
+  strengths        String // JSON string array
+  improvements     String // JSON string array
+  categoryScores   String // JSON object
+  detailedFeedback String // JSON object
+
+  interview Interview @relation(fields: [interviewId], references: [id], onDelete: Cascade)
+}
